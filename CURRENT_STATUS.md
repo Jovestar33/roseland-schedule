@@ -4,6 +4,10 @@
 
 This is the reconciled planning checkpoint. The October 25 template release and import were verified; earlier audit findings below retain their original scope and dates. The delivery order is controlled by [ROADMAP.md](ROADMAP.md#october-25-2026--approved-order-of-operations). Older dated records retain their evidence but do not override subsequent user approvals.
 
+## December 8, 2026 Schedule update
+
+The live workspace served Vercel build `dpl_Gp5mfEkrVMnpsfecjL9St4ALAhUo`. GitHub recorded that build against `5fb8c8e` on `codex/migration-editor-catchup`, checked out in `fix-schedule-drag/roseland-schedule`. The local review branch `codex/schedule-dec08` preserves the pending contact refinements at `23fd770` and implements the December changes at `37c21b6`. See [SCH-004 in the Rally handoff](RALLY_SCHEDULE_CHANGELOG.md#sch-004--schedule-entry-library-ordering-and-privileged-verification--december-8-2026) for verification, data impact and release dependencies. Deployment awaits John's approval.
+
 ## Delivered and in trial
 
 - Supabase-backed Vercel app is deployed at https://roseland-schedule.vercel.app/workspace. Latest verified release: `ae004ce0fa98ce1ecab1bdb91692d6b020b4de02` (native template import workflow); Application and Database/RLS jobs passed in [run 40172826614](https://github.com/Jovestar33/roseland-schedule/actions/runs/40172826614). Dependency/secret review was skipped for this branch push, not independently passed in that run.
