@@ -95,7 +95,7 @@ export default function ContactSheetModal({ open, onClose, authorizeOutput, read
         title="Contact Sheet"
         className="cs-modal"
         retainWhenHidden={local}
-        beforeClose={()=>{if(local&&(contactState.dirty||contactState.busy)){setCloseNotice(true);return false;}return true;}}
+        dismissOnBackdrop={!contactState.dirty && !contactState.busy} beforeClose={()=>{if(local&&(contactState.dirty||contactState.busy)){setCloseNotice(true);return false;}return true;}}
         footer={
           <>
             <button

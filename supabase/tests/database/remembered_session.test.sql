@@ -13,11 +13,18 @@ values(md5('remembered-session')::uuid,md5('remembered-owner')::uuid,now(),now()
 insert into public.organizations(id,name,slug) values(md5('remembered-org')::uuid,'Remembered test','remembered-test');
 insert into public.organization_memberships(organization_id,user_id,role,status,joined_at)
 values(md5('remembered-org')::uuid,md5('remembered-owner')::uuid,'owner','active',now());
+insert into auth.mfa_factors(id,user_id,factor_type,status,friendly_name,secret,created_at,updated_at) values(gen_random_uuid(),md5('remembered-owner')::uuid,'totp','verified','Test authenticator','test-only',now(),now());
 select set_config('request.jwt.claims',jsonb_build_object('sub',md5('remembered-owner')::uuid,'role','authenticated','session_id',md5('remembered-session')::uuid,'exp',extract(epoch from now()+interval '1 hour')::bigint,'aal','aal1','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',extract(epoch from now())::bigint)))::text,true);
 select set_config('request.path','/rpc/set_account_session_remembered',true);
 set local role authenticated;
 select extensions.lives_ok('select public.set_account_session_remembered(true)','fresh password session may register before MFA');
-select extensions.is(public.mfa_organization_access(md5('remembered-org')::uuid),false,'remembering does not bypass Owner MFA');
+select extensions.is(public.mfa_organization_access(md5('remembered-org')::uuid),true,'Owner can work in the organization at password assurance');
+select extensions.is(public.get_my_mfa_status()->>'required','false','enrolled owner signs in without a code');
+select extensions.is(public.get_my_mfa_status()->>'enrolled','true','enrollment survives routine work');
+select extensions.lives_ok($$select public.list_schedule_library(md5('remembered-org')::uuid)$$,'owner can list schedules at AAL1');
+select extensions.throws_ok($$select public.save_organization_presentation(md5('remembered-org')::uuid,gen_random_uuid(),0,'{}')$$,'PT403','mfa_step_up_required','settings writes need step-up');
+select extensions.throws_ok($$select public.assign_production_role(gen_random_uuid(),gen_random_uuid(),'editor')$$,'PT403','mfa_step_up_required','role changes need step-up');
+select extensions.throws_ok($$select public.set_schedule_restriction(gen_random_uuid(),md5('remembered-org')::uuid,null,null,'editor',null,array['read'],0)$$,'PT403','mfa_step_up_required','permission changes need step-up');
 select extensions.throws_ok('select public.set_account_session_remembered(false)','PT409','Sign in again to change this session preference','preference cannot change in an existing session');
 reset role;
 select extensions.is(private.account_session_idle_window(md5('different-user')::uuid,md5('remembered-session')::uuid),interval '60 minutes','preference cannot cross actors');

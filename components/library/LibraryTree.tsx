@@ -1,5 +1,5 @@
 'use client';
-import HubOrderButtons from './HubOrderButtons';
+import { LibraryGroup, LibraryItem } from './LibraryReorder';
 import { orderProductions, moveProduction } from '@/lib/production-order';
 import { useAuthStore } from '@/lib/store/authStore';
 import { getViewLink } from '@/lib/api/viewLink';
@@ -549,6 +549,11 @@ export default function LibraryTree({
       return;
     }
 
+    if (result.type === 'production') {
+      await moveHub(source.index, destination.index);
+      return;
+    }
+
     // droppableId = "phase:<productionKey>:<phaseKey>"
     const withoutPrefix = destination.droppableId.slice('phase:'.length);
     const colonIdx = withoutPrefix.indexOf(':');
@@ -733,11 +738,12 @@ export default function LibraryTree({
     }
   }
 
-  async function moveHub(key: string, direction: -1 | 1) {
+  async function moveHub(from: number, to: number) {
     if (movingHubRef.current || !canReorderProductions || schedules.some(s => s.loading || !s.data)) return;
     movingHubRef.current = true; setMovingHub(true); setDndMessage(null);
     try {
-      const productionOrder = moveProduction(allProductions.map(p => p.productionKey), key, direction);
+      const keys = allProductions.map(p => p.productionKey);
+      const productionOrder = moveProduction(keys, keys[from], to - from);
       await onUpdateLibMeta({ ...libMeta, productionOrder, updatedAt: Date.now() });
     } catch { setDndMessage('The hub move could not be confirmed. Refresh the library to check the saved order.'); }
     finally { movingHubRef.current = false; setMovingHub(false); }
@@ -807,14 +813,15 @@ export default function LibraryTree({
             </div>
           )}
 
-          {allProductions.map((prod, prodIndex) => {
+          <LibraryGroup id="production-hubs" type="production">{allProductions.map((prod, prodIndex) => {
             const prodId        = `prod:${prod.productionKey}`;
             const prodCollapsed = collapsed.has(prodId);
             const nophaseGroup  = prod.phases.find((ph) => ph.phaseKey === '');
             const namedPhases   = prod.phases.filter((ph) => ph.phaseKey !== '');
 
             return (
-              <div key={prodId} className="lbt-prod">
+              <LibraryItem key={prodId} id={prodId} index={prodIndex} name={prod.productionDisplay}
+                enabled={canReorderProductions && !movingHub && schedules.every(s => !s.loading && !!s.data)}>{handle => <div className="lbt-prod">
                 {/* Production header */}
                 <div className="lbt-prod-row" onClick={() => toggleNode(prodId)}>
                   <span className="lbt-prod-chevron">{prodCollapsed ? '▶' : '▼'}</span>
@@ -822,10 +829,7 @@ export default function LibraryTree({
                   <span className="lbt-prod-count">
                     {prod.totalCount} schedule{prod.totalCount === 1 ? '' : 's'}
                   </span>
-                  <HubOrderButtons name={prod.productionDisplay}
-                    up={canReorderProductions && !movingHub && prodIndex > 0 && schedules.every(s => !s.loading && !!s.data)}
-                    down={canReorderProductions && !movingHub && prodIndex < allProductions.length - 1 && schedules.every(s => !s.loading && !!s.data)}
-                    onMove={direction => void moveHub(prod.productionKey, direction)} />
+                  {handle}
                   <button
                     className="lbt-edit-btn"
                     onClick={(e) => { e.stopPropagation(); openEditProd(prod); }}
@@ -877,7 +881,7 @@ export default function LibraryTree({
                                     {ordered.map((s, i) => {
                                       const isArchived = libMeta.tsarchived?.includes(s.name) ?? false;
                                       return (
-                                        <Draggable key={s.name} draggableId={s.name} index={i}>
+                                        <Draggable key={s.name} draggableId={'schedule:'+s.name} index={i}>
                                           {(provided, snapshot) => (
                                             <div
                                               ref={provided.innerRef}
@@ -960,7 +964,7 @@ export default function LibraryTree({
                               ).map((s, i) => {
                                 const isArchived = libMeta.tsarchived?.includes(s.name) ?? false;
                                 return (
-                                  <Draggable key={s.name} draggableId={s.name} index={i}>
+                                  <Draggable key={s.name} draggableId={'schedule:'+s.name} index={i}>
                                     {(provided, snapshot) => (
                                       <div
                                         ref={provided.innerRef}
@@ -991,9 +995,9 @@ export default function LibraryTree({
                     )}
                   </>
                 )}
-              </div>
+              </div>}</LibraryItem>
             );
-          })}
+          })}</LibraryGroup>
 
           {/* + Add Production */}
           {creatingProd ? (

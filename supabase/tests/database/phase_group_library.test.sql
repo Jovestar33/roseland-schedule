@@ -29,7 +29,7 @@ select set_config('request.jwt.claims','{"sub":"fa000000-0000-4000-8000-00000000
 select lives_ok($$select public.save_library_phase('fa300000-0000-4000-8000-000000000001','fa400000-0000-4000-8000-000000000001','Mountain hub',null)$$,'Owner creates named phase');
 select lives_ok($$select public.save_library_phase('fa300000-0000-4000-8000-000000000001','fa400000-0000-4000-8000-000000000002','Coastal hub',null)$$,'Owner creates another phase');
 select throws_ok($$select public.save_library_phase('fa300000-0000-4000-8000-000000000001','fa400000-0000-4000-8000-000000000001','Mountain hub',null)$$,'PT409',null,'Ambiguous create retry cannot duplicate phase');
-select lives_ok($$select public.move_library_phase('fa300000-0000-4000-8000-000000000001','fa400000-0000-4000-8000-000000000001','fa400000-0000-4000-8000-000000000002',1,1)$$,'Owner reorders neighboring phases');
+select lives_ok($$select public.reorder_library_group('fa300000-0000-4000-8000-000000000001',array['fa400000-0000-4000-8000-000000000001','fa400000-0000-4000-8000-000000000002']::uuid[],array[1,1]::bigint[])$$,'Owner drags phase into neighboring position');
 select is((select position::bigint from public.phases where id='fa400000-0000-4000-8000-000000000001'),1::bigint,'Moved phase receives adjacent position');
 select is((select position::bigint from public.phases where id='fa400000-0000-4000-8000-000000000002'),0::bigint,'Adjacent phase receives prior position');
 select throws_ok($$select public.move_library_phase('fa300000-0000-4000-8000-000000000001','fa400000-0000-4000-8000-000000000001','fa400000-0000-4000-8000-000000000002',1,2)$$,'PT409',null,'Stale phase order is refused');

@@ -36,6 +36,10 @@ select extensions.throws_ok($$select public.read_platform_console(pg_temp.consol
 select pg_temp.console_actor(2);
 select extensions.throws_ok($$select public.read_platform_console(md5('console-user-1')::uuid,'aal2',now(),'organizations')$$,'PT403','Platform access unavailable','actor substitution rejected');
 reset role;
+select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',md5('console-user-1')::uuid,'session_id',md5('console-session-1')::uuid,'exp',extract(epoch from now()+interval '1 hour')::bigint,'aal','aal1')::text,true);
+select extensions.is(public.get_my_mfa_status()->>'platform_admin','true','password session may discover only its own platform designation');
+select extensions.is(public.get_my_mfa_status()->>'required','false','platform designation does not require MFA at login');
+select extensions.is(public.is_active_org_member(md5('console-org')::uuid),false,'platform designation confers no organization membership');
 update private.platform_operators set active=false,disabled_at=now() where user_id=md5('console-user-1')::uuid;
 set local role service_role;
 select extensions.is(public.read_platform_console(pg_temp.console_actor(1),'aal2',now(),'access')->>'authorized','false','disabled designation removed immediately');

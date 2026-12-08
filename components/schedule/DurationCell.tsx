@@ -53,11 +53,11 @@ export default function DurationCell({ index, row }: Props) {
         disabled={disabled}
         onChange={(e) => handleChange(e.target.value)}
       >
+        <option value="__custom__">Custom…</option>
         <option value="">—</option>
         {opts.map((d) => (
           <option key={d} value={d}>{d}</option>
         ))}
-        <option value="__custom__">Custom…</option>
       </select>
       </div>
       {editing && <Modal open className="duration-modal" onClose={closeCustom} title="Custom duration" footer={<>

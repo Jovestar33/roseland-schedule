@@ -13,7 +13,7 @@ export default function ContactsDrawer({open,onClose,onState}:{open:boolean;onCl
     if(!dirty&&!busy)setCloseNotice(false);
   },[onState]);
   return <ModalVisibilityContext.Provider value={open&&parentVisible}><Modal open retainWhenHidden title="Contacts" onClose={onClose} exitDuration={200}
-    beforeClose={()=>{if(state.dirty||state.busy){setCloseNotice(true);return false;}return true;}}
+    dismissOnBackdrop={!state.editing} beforeClose={()=>{if(state.dirty||state.busy){setCloseNotice(true);return false;}return true;}}
     className={`${tools.drawer} contacts-drawer`}
     footer={!state.editing&&<button data-modal-close className="btn btn-light" onClick={onClose}>Close</button>}>
     <CentralContacts embedded onBack={onClose} onState={report} closeNotice={closeNotice}/>

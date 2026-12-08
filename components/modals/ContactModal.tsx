@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useId } from 'react';
+import { useState, useId } from 'react';
 import Modal from './Modal';
 import {CONTACT_ROLES,formatContactPhone} from '@/lib/contact-entry';
 import type { ScheduleRow } from '@/lib/types';
@@ -24,20 +24,16 @@ const inp: React.CSSProperties = {
 };
 
 export default function ContactModal({ open, row, onSave, onClose }: Props) {
-  const fieldId = useId();
-  const [name, setName]   = useState('');
-  const [title, setTitle] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  if (!open || !row) return null;
+  return <ContactForm row={row} onSave={onSave} onClose={onClose} />;
+}
 
-  useEffect(() => {
-    if (row && open) {
-      setName(row.contactName);
-      setTitle(row.contactTitle);
-      setPhone(row.contactPhone);
-      setEmail(row.contactEmail);
-    }
-  }, [row, open]);
+function ContactForm({ row, onSave, onClose }: Omit<Props, 'open' | 'row'> & { row: ScheduleRow }) {
+  const fieldId = useId();
+  const [name, setName] = useState(row.contactName);
+  const [title, setTitle] = useState(row.contactTitle);
+  const [phone, setPhone] = useState(row.contactPhone);
+  const [email, setEmail] = useState(row.contactEmail);
 
   function handleSave() {
     onSave({
@@ -51,7 +47,8 @@ export default function ContactModal({ open, row, onSave, onClose }: Props) {
 
   return (
     <Modal
-      open={open}
+      open
+      dismissOnBackdrop={false}
       onClose={onClose}
       title="Location Contact"
       className="location-contact-modal"

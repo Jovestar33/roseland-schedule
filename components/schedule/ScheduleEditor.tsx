@@ -245,7 +245,7 @@ export default function ScheduleEditor({ name, initMeta }: Props) {
         onReload={() => { if (conflictData) resolveConflictReload(conflictData); }}
         onClose={() => setConflictData(null)}
       />
-      <ContactModal
+      <ContactModal key={name+':'+contactRow}
         open={contactRow !== null}
         row={contactRow !== null ? rows[contactRow] : null}
         onSave={(patch) => { if (contactRow !== null) { pushUndo(); updateRow(contactRow, patch as Partial<ScheduleRow>); } }}

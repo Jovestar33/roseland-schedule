@@ -4,6 +4,7 @@ const {orderProductions,moveProduction}=sourceLoader()('lib/production-order.ts'
 test('hub moves preserve every hub, respect boundaries, and survive library reload with new hubs',()=>{
  const input=['alpha','beta','gamma']; const moved=moveProduction(input,'gamma',-1);
  assert.deepEqual(moved,['alpha','gamma','beta']);assert.deepEqual(input,['alpha','beta','gamma']);
+ assert.deepEqual(moveProduction(input,'gamma',-2),['gamma','alpha','beta']);
  assert.deepEqual(orderProductions(['beta','new','gamma','alpha'],v=>v,moved),['alpha','gamma','beta','new']);
  assert.deepEqual(moveProduction(input,'alpha',-1),input);assert.deepEqual(moveProduction(input,'gamma',1),input);
  assert.deepEqual(moveProduction(moved,'gamma',1),input);

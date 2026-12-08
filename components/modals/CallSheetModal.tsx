@@ -433,7 +433,7 @@ export default function CallSheetModal({ open, onClose, readOnly = false, author
         title="Call Sheet"
         className="csh-modal"
         retainWhenHidden={local}
-        beforeClose={()=>{if(local&&(contactState.dirty||contactState.busy)){setCloseNotice(true);return false;}return true;}}
+        dismissOnBackdrop={!contactState.dirty && !contactState.busy} beforeClose={()=>{if(local&&(contactState.dirty||contactState.busy)){setCloseNotice(true);return false;}return true;}}
         footer={
           <>
             <label className="csh-contacts-toggle">

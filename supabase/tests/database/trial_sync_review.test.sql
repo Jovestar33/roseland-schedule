@@ -16,7 +16,7 @@ select ok(not has_function_privilege('service_role','public.begin_trial_sync_res
 select ok(not has_function_privilege('authenticated','public.claim_scoped_trial_sync_mapping(uuid,uuid,uuid[])','EXECUTE'),'user cannot claim automated work');
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub','99000000-0000-4000-8000-000000000001','session_id','99000000-0000-4000-8000-000000000002','exp',extract(epoch from now()+interval '1 hour')::bigint,'aal','aal1')::text,true);
 set local role authenticated;
-select throws_ok($q$select public.read_trial_sync_review('99000000-0000-4000-8000-000000000008')$q$,'PT403','mfa_required','Owner review needs MFA');
+select throws_ok($q$select public.read_trial_sync_review('99000000-0000-4000-8000-000000000008')$q$,'PT403','mfa_step_up_required','Owner review needs MFA');
 select set_config('request.jwt.claims',(current_setting('request.jwt.claims')::jsonb||jsonb_build_object('aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','totp','timestamp',extract(epoch from now())::bigint))))::text,true);
 select is(public.read_trial_sync_review('99000000-0000-4000-8000-000000000008')->>'sequence','0','Owner can read comparison');
 select throws_ok($q$select public.read_trial_sync_review('99000000-0000-4000-8000-000000000099')$q$,'PT404','Sync unavailable','unknown mapping denied');

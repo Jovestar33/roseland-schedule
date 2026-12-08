@@ -26,10 +26,11 @@ interface ModalProps {
   zIndex?: number;
   retainWhenHidden?: boolean;
   exitDuration?: number;
+  dismissOnBackdrop?: boolean;
   beforeClose?: () => boolean;
 }
 
-export default function Modal({ open, onClose, title, children, footer, className, zIndex, retainWhenHidden = false, exitDuration = 0, beforeClose }: ModalProps) {
+export default function Modal({ open, onClose, title, children, footer, className, zIndex, retainWhenHidden = false, exitDuration = 0, dismissOnBackdrop = true, beforeClose }: ModalProps) {
   const visible = useContext(ModalVisibilityContext);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [closing, setClosing] = useState(false);
@@ -131,7 +132,7 @@ export default function Modal({ open, onClose, title, children, footer, classNam
       className="overlay open"
       data-closing={closing || undefined}
       style={{ zIndex, display: visible ? undefined : 'none' }}
-      onClick={(e) => { if (e.target === e.currentTarget) requestClose(); }}
+      onClick={(e) => { if (dismissOnBackdrop && e.target === e.currentTarget) requestClose(); }}
     >
       <div className={`modal ${className ?? ''}`} ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="mhdr">

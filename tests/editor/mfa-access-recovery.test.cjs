@@ -56,3 +56,9 @@ test('failed cancellation keeps the unfinished authenticator and lets the user r
  const f=fixture({cancelFails:true});f.reply(f.batches[0]);await f.flush();button(f.tree,'Two-step verification').props.onClick();f.render();button(f.tree,'Set up authenticator').props.onClick();await f.flush();button(f.tree,'Cancel setup').props.onClick();await f.flush();
  assert.equal(f.stage.at(-1),'code');assert.equal(f.ready.at(-1),false);assert.equal(f.batches.length,1);assert.ok(button(f.tree,'Cancel setup'));assert.match(text(f.tree),/could not be cancelled/);
 });
+
+test('an enrolled superuser can work, step up for settings, and return without a code',async()=>{
+ const f=fixture();f.reply(f.batches[0],{verified:true});await f.flush();assert.equal(f.stage.at(-1),'ready');
+ f.update({sensitiveArea:true});f.reply(f.batches[1],{verified:true});await f.flush();assert.equal(f.stage.at(-1),'code');
+ f.update({sensitiveArea:false});f.reply(f.batches[2],{verified:true});await f.flush();assert.equal(f.stage.at(-1),'ready');
+});

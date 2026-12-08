@@ -462,7 +462,7 @@ export default function LocalScheduleClient({ config }: { config: LocalEditorCon
           <LocalWeatherControls enabled={active && recordInScope && ready && canEdit && !confirmation} scope={`${accountRef.current}:${controller.record?.id}`} />
           <ScheduleGrid onOpenContact={setContact} onOpenStatus={setStatus} onOpenNotes={setNotes} />
           <div className="add-area"><button className="btn btn-light" onClick={() => { state().pushUndo(); state().addRowAfter(rows.length - 1); }}>{addRowLabel}</button></div>
-          <ContactModal open={contact !== null} row={contact !== null ? rows[contact] : null} onClose={() => setContact(null)}
+          <ContactModal key={documentSession+':'+contact} open={contact !== null} row={contact !== null ? rows[contact] : null} onClose={() => setContact(null)}
             onSave={patch => { if (contact !== null) { state().pushUndo(); state().updateRow(contact, patch); } }} />
           <StatusModal open={status !== null} row={status !== null ? rows[status] : null} onClose={() => setStatus(null)}
             onSave={value => { if (status !== null) { state().pushUndo(); state().updateRow(status, { status: value }); } }}

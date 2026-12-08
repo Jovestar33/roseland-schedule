@@ -25,7 +25,6 @@ import LocalSchedulePermissions from '@/components/local/LocalSchedulePermission
 import LocalLifecycleClient from './LocalLifecycleClient';
 import LocalProvisioningClient from './LocalProvisioningClient';
 import PlatformConsole from '@/components/local/PlatformConsole';
-import {readPlatformConsole} from '@/lib/platform/console-repository';
 import LocalOrganizationSettings from '@/components/local/LocalOrganizationSettings';
 import LocalTrialSync from '@/components/local/LocalTrialSync';
 
@@ -58,7 +57,7 @@ export default function LocalWorkspaceClient({config,review=false}:{config:Local
       const url=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url);
       if(url.origin!==config.supabaseUrl)throw new Error('Configured backend required');
       const response=await fetch(input,{...init,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
-      if((response.status===403||response.status===404)&&url.pathname.startsWith('/rest/v1/')){const body=await response.clone().json().catch(()=>null);mfaRequired.current(new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get('authorization'),body?.message==='mfa_recent_required');}
+      if(response.status===403&&url.pathname.startsWith('/rest/v1/')){const body=await response.clone().json().catch(()=>null);if(['mfa_required','mfa_recent_required','mfa_step_up_required'].includes(body?.message))mfaRequired.current(new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get('authorization'),body?.message!=='mfa_required');}
       if(response.status===423&&url.pathname.startsWith('/rest/v1/'))lifecycleDenied.current();
       if(response.status===428 && url.pathname.startsWith('/rest/v1/'))policyRequired.current(new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get('authorization'));
       if(response.status===401 && url.pathname.startsWith('/rest/v1/'))expired.current(new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get('authorization'));return response;
@@ -91,20 +90,25 @@ export default function LocalWorkspaceClient({config,review=false}:{config:Local
   policyRequired.current=token=>{if(token===`Bearer ${sessionRef.current?.access_token}`){setAccountReady(false);setPolicyRevision(value=>value+1);setMessage('Review the updated account notices. Your unfinished work is retained.');}};
   mfaRequired.current=(token,recent)=>{if(token===`Bearer ${sessionRef.current?.access_token}`){if(recent)setRecentMfa(true);setMfaRevision(v=>v+1);}};
   const remember=(organization:WorkspaceOrganization)=>setVisited(previous=>[...previous.filter(item=>item.id!==organization.id),organization]);
-  async function navigate(next:WorkspaceLocation,push=true,closeSettings=false,settingsNavigation=false){
+  async function navigate(next:WorkspaceLocation,push=true,closeSettings=false,source:'navigation'|'settings'|'refresh'='navigation'){
     if(review&&(next.screen==='acceptance'||next.screen==='invitations'||next.screen==='provisioning'))setShowSettings(true);
     const ticket=++navigationTicket.current,generation=identity.capture(),actor=identity.actor;
     if(!actor)return;
     try{
       const organization=next.organization?await repository.scope(actor,next.organization):null;
       if(ticket!==navigationTicket.current||!identity.current(generation))return;
+      // A background permission refresh must never reopen the current document
+      // or send a new discard/navigation request to a contact form.
+      if(source==='refresh' && organization && href(next)===href(locationRef.current)){
+        remember(organization);setScope(organization);return true;
+      }
       if(next.organization&&!organization){setMessage('That organization is unavailable to this account. Retained drafts have not been discarded.');next={screen:next.screen==='acceptance'?'acceptance':next.screen==='provisioning'?'provisioning':'schedule',organization:null};}
       if(next.screen==='invitations'&&(!organization||organization.role==='member')){next={...next,screen:'schedule'};setMessage('Invitation management requires an Owner or Admin organization.');}
       if(organization){remember(organization);setOrganizations(previous=>previous.map(item=>item.id===organization.id?organization:item));if(next.screen==='invitations')setManagementPanels(previous=>previous.includes(organization.id)?previous:[...previous,organization.id]);if(next.screen==='lifecycle')setLifecyclePanels(previous=>previous.includes(organization.id)?previous:[...previous,organization.id]);}
       setScope(organization);locationRef.current=next;setLocation(next);
       const returningToDraft=closeSettings&&settingsOrigin.current?.screen==='schedule'&&settingsOrigin.current.organization===next.organization&&settingsOrigin.current.schedule===next.schedule;
       if(closeSettings){setShowSettings(false);settingsOrigin.current=null;}
-      if(!settingsNavigation&&organization&&next.schedule&&(next.screen==='schedule'||next.screen==='lifecycle')&&!(review&&showSettings&&!closeSettings&&next.screen==='schedule')){const key=`${actor}:${organization.id}:${next.screen}:${next.schedule}`;if(returningToDraft)teamRequest.current=key;
+      if(source!=='settings'&&organization&&next.schedule&&(next.screen==='schedule'||next.screen==='lifecycle')&&!(review&&showSettings&&!closeSettings&&next.screen==='schedule')){const key=`${actor}:${organization.id}:${next.screen}:${next.schedule}`;if(returningToDraft)teamRequest.current=key;
       if(teamRequest.current!==key){teamRequest.current=key;setScheduleRequest({id:next.schedule,organization:organization.id,sequence:++scheduleSequence.current,...(next.screen==='lifecycle'?{target:'lifecycle' as const}:{})});}}else if(!showSettings)teamRequest.current=null;
       if(push)history.pushState(null,'',href(next));else history.replaceState(null,'',href(next));return true;
     }catch(error){
@@ -141,7 +145,7 @@ export default function LocalWorkspaceClient({config,review=false}:{config:Local
     const subscription=client.auth.onAuthStateChange((_event,next)=>{
       if(sessionRef.current?.access_token!==next?.access_token){navigationRequests.current++;directoryRequests.current++;}
       if(next&&identity.bind(next.user.id)){
-        navigationTicket.current++;directoryTicket.current++;useScheduleStore.getState().newSchedule();setPanels({});setVisited([]);setOrganizationLifecycles({});setManagementPanels([]);setLifecyclePanels([]);setScheduleRequest(null);setOrganizations([]);setScope(null);setMore(false);setDirectoryState('loading');setOrganizationSwitch(null);setAccountEpoch(identity.generation);settingsOrigin.current=null;historyOrigin.current=null;
+        setRecentMfa(false);setPlatformActor(null);navigationTicket.current++;directoryTicket.current++;useScheduleStore.getState().newSchedule();setPanels({});setVisited([]);setOrganizationLifecycles({});setManagementPanels([]);setLifecyclePanels([]);setScheduleRequest(null);setOrganizations([]);setScope(null);setMore(false);setDirectoryState('loading');setOrganizationSwitch(null);setAccountEpoch(identity.generation);settingsOrigin.current=null;historyOrigin.current=null;
       }
       // Keep the known account address for reauthentication after a cross-tab sign-out.
       if(next)setEmail(next.user.email??'');
@@ -160,7 +164,7 @@ export default function LocalWorkspaceClient({config,review=false}:{config:Local
   },[session?.access_token,authNeeded,accountReady]);
   useEffect(()=>{
     if(!session||authNeeded||!accountReady)return;
-    const refresh=()=>{if(document.visibilityState==='visible'){setMfaRevision(v=>v+1);void loadOrganizations().then(current=>current?navigate(directoryLocation(current),false):undefined).catch(()=>{});}};
+    const refresh=()=>{if(document.visibilityState==='visible'){setMfaRevision(v=>v+1);void loadOrganizations().then(current=>current?navigate(directoryLocation(current),false,false,'refresh'):undefined).catch(()=>{});}};
     const timer=window.setInterval(refresh,15000);window.addEventListener('focus',refresh);
     return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};
     // The directory and navigation use the current actor/ticket fences.
@@ -223,12 +227,13 @@ export default function LocalWorkspaceClient({config,review=false}:{config:Local
     locationRef.current=next;setLocation(next);if(replaceHistory)history.replaceState(null,'',href(next));else history.pushState(null,'',href(next));
   };
   const openOrganization=(id:string)=>{requestNavigation({screen:'schedule',organization:id},true,true);};
-  function openSettings(){if(!showSettings)settingsOrigin.current={...locationRef.current};setShowSettings(true);setSettingsSection('account');if(locationRef.current.screen!=='schedule')void navigate({...locationRef.current,screen:'schedule'},true,false,true);}
-  function openInvitations(){if(!session||authNeeded||!accountReady||working||!scope||scope.role==='member')return;if(!showSettings)settingsOrigin.current={...locationRef.current};setShowSettings(true);void navigate({...locationRef.current,screen:'invitations'},true,false,true);}
+  function openSettings(){if(!showSettings)settingsOrigin.current={...locationRef.current};setShowSettings(true);setSettingsSection('account');if(locationRef.current.screen!=='schedule')void navigate({...locationRef.current,screen:'schedule'},true,false,'settings');}
+  function openInvitations(){if(!session||authNeeded||!accountReady||working||!scope||scope.role==='member')return;if(!showSettings)settingsOrigin.current={...locationRef.current};setShowSettings(true);void navigate({...locationRef.current,screen:'invitations'},true,false,'settings');}
   function closeSettings(){const target=settingsOrigin.current??{screen:'schedule' as const,organization:locationRef.current.organization,...(locationRef.current.schedule?{schedule:locationRef.current.schedule}:{})};requestNavigation(target,true,true);}
   const openSchedule=(organization:string,id:string)=>{const generation=identity.capture();void navigate({screen:'schedule',organization},true,true).then(ok=>{if(ok&&identity.current(generation)&&locationRef.current.organization===organization&&locationRef.current.screen==='schedule')setScheduleRequest({id,organization,sequence:++scheduleSequence.current});});};
   const openLifecycle=(organization:string,id:string)=>{historyOrigin.current={...locationRef.current};void navigate({screen:'lifecycle',organization,schedule:id});};
   const closeHistory=()=>{const origin=historyOrigin.current;if(origin){teamRequest.current=origin.schedule?`${identity.actor}:${origin.organization}:schedule:${origin.schedule}`:null;requestNavigation(origin,true,true);}else requestNavigation({...locationRef.current,screen:'schedule'},true,true);};
+  const sensitiveArea=active==='provisioning'||active==='invitations'||(showSettings&&active==='schedule'&&settingsSection!=='account');
   const checksReady=directoryState==='ready';
   const panel=(id:string,organization:WorkspaceOrganization|null,enabled:boolean)=>({review,hosted:config.hosted,openSettings,openInvitations:organization&&organization.role!=='member'?openInvitations:undefined,client,session,authNeeded:authNeeded||!checksReady||!accountReady||!mfaReady||organization?.access_state==='mfa_required',organization,active:enabled&&checksReady&&accountReady&&mfaReady&&organization?.access_state!=='mfa_required',panelId:id,report,requireAuth,readOnly:!!organization&&organizationLifecycles[organization.id]?.read_only===true,lifecycleVersion:organization?organizationLifecycles[organization.id]?.version??-1:0,lifecycleRevision,onLifecycleChange,openOrganization,openSchedule,onScheduleSelection,openLifecycle,closeHistory,scheduleRequest,consumeScheduleRequest});
   const entryActive=review&&(!session||authNeeded||accountTask);
@@ -236,14 +241,6 @@ export default function LocalWorkspaceClient({config,review=false}:{config:Local
   const accessChallenge=review&&!!session&&!entryActive&&accountReady&&!accessRecovery&&!mfaReady;
   const checkingAccess=directoryState==='loading'||mfaStage==='checking';
   const settingsVisible=review&&showSettings&&accountReady&&!entryActive&&!accessRecovery&&!accessChallenge;
-  useEffect(()=>{
-    let current=true;setPlatformActor(null);
-    if(review&&session&&accountReady&&mfaReady&&!authNeeded){
-      const actor=session.user.id;
-      void readPlatformConsole(session,'access').then(result=>{if(current&&result.authorized)setPlatformActor(actor);}).catch(()=>{});
-    }
-    return()=>{current=false;};
-  },[review,session,accountReady,mfaReady,authNeeded]);
   useEffect(()=>{
     if(accessRecovery&&!wasRecovering.current)recoveryHeading.current?.focus();
     if(!accessRecovery&&wasRecovering.current&&!entryActive&&!accessChallenge)accountNavigation.current?.focus();
@@ -258,7 +255,7 @@ export default function LocalWorkspaceClient({config,review=false}:{config:Local
     if(page)await navigate(directoryLocation(page),false);
   }
   const entryMessage=review&&authNeeded&&message.startsWith('Sign in again with the same account.')?'Your session has expired. Your unfinished work is still here.':message;
-  function tab(screen:WorkspaceScreen){if(authNeeded||!session||!accountReady){return;}void navigate({...locationRef.current,screen},true,false,true);}
+  function tab(screen:WorkspaceScreen){if(authNeeded||!session||!accountReady){return;}void navigate({...locationRef.current,screen},true,false,'settings');}
   const loginFeedback=review&&(!session||authNeeded)&&/^(Email or password is incorrect|Invalid login credentials|Sign-in failed|Sign-in could not finish)/.test(message)?message:'';
 
   return <div data-review-ui={review?true:undefined} className={review?(entryActive?styles.entryPage:styles.productPage):styles.page}>
@@ -302,7 +299,7 @@ export default function LocalWorkspaceClient({config,review=false}:{config:Local
       <div className={settingsVisible?styles.accountPanels:undefined} hidden={accessRecovery||(review&&!entryActive&&!accessChallenge&&((showSettings&&(active!=='schedule'||settingsSection!=='account'))||(!showSettings&&!!session&&accountReady&&mfaReady&&!authNeeded)))}>
       {settingsVisible&&<header className={styles.securityHeading}><h2>Sign-in and security</h2><p>Manage your password and two-step verification.</p></header>}
       <div hidden={accessRecovery||accessChallenge}>{config.accountOnboarding&&<LocalAccountAccess review={review} showMaintenance={!review||settingsVisible||entryActive} onEntryTaskChange={setAccountTask} config={config} client={client} session={session} authNeeded={authNeeded} onReady={setAccountReady} requireAuth={requireAuth} policyRevision={policyRevision} onInvitation={setPendingInvitation}/>}</div>
-      <div hidden={entryActive}><LocalMfaAccess review={review} managedRecovery={review} focusActive={!entryActive&&!accessRecovery} onStageChange={setMfaStage} key={accountEpoch} client={client} session={session} authNeeded={authNeeded} organization={scope?.id??null} revision={mfaRevision} recentRequired={recentMfa} onReady={setMfaReady} onVerified={mfaVerified}/></div>
+      <div hidden={entryActive}><LocalMfaAccess review={review} managedRecovery={review} focusActive={!entryActive&&!accessRecovery} onStageChange={setMfaStage} key={accountEpoch} client={client} session={session} authNeeded={authNeeded} organization={scope?.id??null} revision={mfaRevision} recentRequired={recentMfa} sensitiveArea={sensitiveArea} onPlatformActor={setPlatformActor} onReady={setMfaReady} onVerified={mfaVerified} onBack={accessChallenge&&(sensitiveArea||recentMfa)?()=>{setRecentMfa(false);closeSettings();}:undefined}/></div>
       </div>
       {pendingInvitation?.actor===session?.user.id&&accountReady&&!entryActive&&<p>Verified invitation ready. <button onClick={()=>tab('acceptance')}>Review verified invitation</button></p>}
       {identity.actor&&<><div hidden={review&&(entryActive||accessRecovery||accessChallenge||!showSettings||active!=='schedule'||settingsSection!=='account')}><div className={styles.account}><span>{session?.user.email??email}{authNeeded?' · Sign-in required':''}</span><span>{dirty?'Unfinished work retained':'No unfinished work'}</span><button disabled={busy||working} onClick={()=>dirty?setConfirmSignOut(true):void signOut()}>Sign out</button></div></div>
@@ -314,7 +311,7 @@ export default function LocalWorkspaceClient({config,review=false}:{config:Local
     {identity.actor&&<div key={accountEpoch} hidden={entryActive||!checksReady||!accountReady||!mfaReady||scope?.access_state==='mfa_required'}>
       {review&&showSettings&&active==='schedule'&&settingsSection!=='account'&&scope&&scope.role!=='member'&&<header className={styles.administrationHeading}><h2>{settingsSection==='permissions'?'Access & permissions':'Organization settings'}</h2><p>{settingsSection==='permissions'?'Keep the standard permissions, or restrict access for a specific organization, production, or schedule.':scope.name}</p></header>}
       {visited.filter(o=>o.role!=='member').map(o=><div className={review?styles.administrationCard:undefined} key={'members:'+o.id} hidden={scope?.id!==o.id||(review&&(!showSettings||active!=='invitations'||o.role==='member'))}><LocalWorkspaceContext.Provider value={panel('members:'+o.id,o,scope?.id===o.id)}><LocalOrganizationMembers/></LocalWorkspaceContext.Provider></div>)}
-      {visited.map(o=><div className={review?styles.administrationCard:undefined} key={'security:'+o.id} hidden={scope?.id!==o.id||(review&&(!showSettings||active!=='schedule'||settingsSection!=='organization'||o.role==='member'))}><LocalWorkspaceContext.Provider value={panel('security:'+o.id,o,scope?.id===o.id)}><>{review&&<header><h3>Sign-in requirements</h3><p>Choose which roles need two-step verification. Super Admin protection is always on.</p></header>}<LocalOrganizationSecurity/></></LocalWorkspaceContext.Provider></div>)}
+      {visited.map(o=><div className={review?styles.administrationCard:undefined} key={'security:'+o.id} hidden={scope?.id!==o.id||(review&&(!showSettings||active!=='schedule'||settingsSection!=='organization'||o.role==='member'))}><LocalWorkspaceContext.Provider value={panel('security:'+o.id,o,scope?.id===o.id)}><>{review&&<header><h3>Sign-in requirements</h3><p>Choose which roles need two-step verification. Super Admins verify when managing settings and access.</p></header>}<LocalOrganizationSecurity/></></LocalWorkspaceContext.Provider></div>)}
       {visited.map(o=><div className={review?styles.administrationCard:undefined} key={'trial-sync:'+o.id} hidden={!config.hosted||scope?.id!==o.id||(review&&(!showSettings||active!=='schedule'||settingsSection!=='organization'))||o.role!=='owner'}><LocalWorkspaceContext.Provider value={panel('trial-sync:'+o.id,o,scope?.id===o.id)}><header><h3>Trial synchronization</h3></header><LocalTrialSync/></LocalWorkspaceContext.Provider></div>)}
       {visited.map(o=><div className={review?styles.administrationCard:undefined} key={'presentation:'+o.id} hidden={scope?.id!==o.id||(review&&(!showSettings||active!=='schedule'||settingsSection!=='organization'||o.role==='member'))}><LocalWorkspaceContext.Provider value={panel('presentation:'+o.id,o,scope?.id===o.id)}><>{review&&<header><h3>Branding &amp; appearance</h3><p>Customize the labels, colors, action choices, and logo your team sees.</p></header>}<LocalOrganizationSettings/></></LocalWorkspaceContext.Provider></div>)}
       {visited.filter(o=>o.role!=='member').map(o=><div className={review?styles.administrationCard:undefined} key={'permissions:'+o.id} hidden={scope?.id!==o.id||(review&&(!showSettings||active!=='schedule'||settingsSection!=='permissions'||o.role==='member'))}><LocalWorkspaceContext.Provider value={panel('permissions:'+o.id,o,scope?.id===o.id)}><LocalSchedulePermissions/></LocalWorkspaceContext.Provider></div>)}
