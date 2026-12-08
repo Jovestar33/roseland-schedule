@@ -6,9 +6,19 @@ This is the ongoing handoff ledger requested by John on October 26, 2026. Rally 
 
 For each change record behavior, source commit/files, data/API impact, verification, deployment status, and Rally adoption status. Preserve custom input, read-only and permission boundaries, cancellation, print output, and saved data. Port deliberately against Rally's current code; do not blindly overwrite its newer work. Timing experiments remain separate and are not approved for release by this ledger.
 
+## SCH-005 — Production release and verification — December 8, 2026
+
+**Deployed to Roseland Schedule. Rally adoption is pending.** John authorized release of SCH-003, SCH-004 and both database migrations. The production branch `codex/migration-editor-catchup` advanced from `5fb8c8e` to `fdef4bd`. The live workspace served deployment `dpl_8HKnJ3oKwBvSaw597kTr3NoFJ4zw`. [Vercel deployment](https://vercel.com/roseland-pictures/roseland-schedule/8HKnJ3oKwBvSaw597kTr3NoFJ4zw) · [Release CI](https://github.com/Jovestar33/roseland-schedule/actions/runs/48163009792)
+
+- **Release CI.** Both Application and Database and RLS passed for `fdef4bd`, including migration replay, account workflows, schedule saves and recovery. The pull-request-only dependency and secret review job was skipped for the branch push.
+- **Database.** Supabase recorded `20261208211425_library_group_drag.sql` and `20261208211433_privileged_step_up.sql`. The live schema had already retired two trial-sync read functions in November. Compatibility commit `85a9774` adds the step-up guard to those functions only on installations where they still exist. Required administration functions remain mandatory. The 835 local database checks passed, followed by 92 targeted checks on a fresh database matching the retired-API layout.
+- **Live verification.** Chrome loaded the production sign-in screen. All 30 referenced JavaScript and CSS assets returned successfully. The served client contained the contact, duration, library and step-up changes. On the live database, a transaction exercised an enrolled fictional owner at password assurance. Library reorder, contact save, and schedule save/readback with a 23-minute duration and row contact succeeded. A settings write was denied at password assurance and accepted at second-factor assurance. The fixture rolled back. The end-to-end browser sign-in and authenticator challenge were tested locally with a real test factor, as recorded in SCH-004.
+- **Production data.** Counts before and after verification matched at 77 schedules, 23 total templates, and 22 templates in the dedicated Rally hub. The hub held zero schedules. The owner account's existing authenticator remained enrolled, and legacy trial sync remained disabled.
+- **Carry into Rally.** Port SCH-003 and SCH-004 using the listed migrations and source commits. Preserve the retired-sync compatibility behavior and run the permission checks against Rally's actual schema. This release changed Roseland Schedule only.
+
 ## SCH-004 — Schedule entry, Library ordering and privileged verification — December 8, 2026
 
-**Ready for local review.** Implementation commit `37c21b6` on `codex/schedule-dec08`. The branch starts at verified production commit `5fb8c8e` and includes the previously pending SCH-003 work in its own commit, `23fd770`. Deployment requires explicit approval. Rally adoption is pending.
+**Deployed in SCH-005.** Implementation commit `37c21b6` on `codex/schedule-dec08`. The branch starts at verified production commit `5fb8c8e` and includes the previously pending SCH-003 work in its own commit, `23fd770`. Rally adoption is pending.
 
 - **Contacts.** Row contacts retain a draft across row refreshes. A backdrop tap keeps the editor open. In the shared and schedule contact forms, pressing Enter in a text field leaves the draft in place. The Save or Apply button still uses native form validation. Background workspace access checks refresh the current scope without reopening the current schedule. Preserve these behaviors together with the SCH-003 phone, role, and contact-sheet changes.
 - **Duration.** The existing Custom option is first in the shared Duration selector. It uses the existing parser, timing rules and undo operation.
@@ -20,7 +30,7 @@ For each change record behavior, source commit/files, data/API impact, verificat
 
 ## SCH-003 — Contact and call-sheet data entry — October 26, 2026
 
-Status: implemented locally; not yet deployed. Rally adoption: pending. Source: working-tree changes on codex/migration-editor-catchup after 5fb8c8e; add the release commit when committed.
+Deployed in SCH-005 at `fdef4bd`. Source commit `23fd770` preserves the original working-tree refinements. Rally adoption is pending.
 
 - Add Google Places lookup to schedule-contact Report to / location and Pickup / transport, retaining free-text instructions. Existing call-sheet reporting, basecamp, parking, hospital, and meal fields already use Places; make their search prompt clearer.
 - Add customizable role and department suggestions to schedule contacts and the central contact directory; role suggestions also appear in row contacts.

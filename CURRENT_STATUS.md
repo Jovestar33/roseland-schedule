@@ -6,11 +6,11 @@ This is the reconciled planning checkpoint. The October 25 template release and 
 
 ## December 8, 2026 Schedule update
 
-The live workspace served Vercel build `dpl_Gp5mfEkrVMnpsfecjL9St4ALAhUo`. GitHub recorded that build against `5fb8c8e` on `codex/migration-editor-catchup`, checked out in `fix-schedule-drag/roseland-schedule`. The local review branch `codex/schedule-dec08` preserves the pending contact refinements at `23fd770` and implements the December changes at `37c21b6`. See [SCH-004 in the Rally handoff](RALLY_SCHEDULE_CHANGELOG.md#sch-004--schedule-entry-library-ordering-and-privileged-verification--december-8-2026) for verification, data impact and release dependencies. Deployment awaits John's approval.
+The live workspace serves the December Schedule update. Production advanced from `5fb8c8e` to application release `fdef4bd` on `codex/migration-editor-catchup`. Both Supabase migrations are live. See [SCH-005 in the Rally handoff](RALLY_SCHEDULE_CHANGELOG.md#sch-005--production-release-and-verification--december-8-2026) for the deployment, migration versions and verification scope.
 
-## Delivered and in trial
+## October 2026 trial checkpoint
 
-- Supabase-backed Vercel app is deployed at https://roseland-schedule.vercel.app/workspace. Latest verified release: `ae004ce0fa98ce1ecab1bdb91692d6b020b4de02` (native template import workflow); Application and Database/RLS jobs passed in [run 40172826614](https://github.com/Jovestar33/roseland-schedule/actions/runs/40172826614). Dependency/secret review was skipped for this branch push, not independently passed in that run.
+- Supabase-backed Vercel app is deployed at https://roseland-schedule.vercel.app/workspace. October 25 verified release: `ae004ce0fa98ce1ecab1bdb91692d6b020b4de02` (native template import workflow); Application and Database/RLS jobs passed in [run 40172826614](https://github.com/Jovestar33/roseland-schedule/actions/runs/40172826614). Dependency/secret review was skipped for this branch push, not independently passed in that run.
 - Real schedules were imported with original records/history preserved. Both apps accept real edits during the authorized parallel trial. The last functionality audit reported all 63 original mappings synced. This is a dated observation, not a claim of current continuous health.
 - Automatic two-way synchronization and conflict review were activated for the approved 63-schedule scope. New/renamed schedules and structural changes require explicit reconciliation; related stores are not implied to synchronize. New Vercel-only features need not be implemented in Netlify, but their data must survive synchronization.
 - Daily editor, centralized scoped Contacts, expanded call sheets, issued documents, recipient links/confirmations, professional distribution emails and the reviewed UI refinements are implemented. The original duration-based timing experience remains live after the rejected experiment was rolled back.
