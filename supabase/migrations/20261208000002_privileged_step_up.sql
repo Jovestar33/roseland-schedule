@@ -47,9 +47,12 @@ begin
   'public.set_schedule_restriction(uuid,uuid,uuid,uuid,text,uuid,text[],bigint)'::regprocedure,
   'public.save_organization_presentation(uuid,uuid,bigint,jsonb)'::regprocedure,
   'public.save_snapshot_policy(uuid,uuid,bigint,integer,text)'::regprocedure,
-  'public.read_trial_sync_status(uuid)'::regprocedure,
-  'public.read_trial_sync_review(uuid)'::regprocedure
+  -- The production database retired these two trial APIs in November.
+  -- Older installations that still expose them must enforce step-up.
+  to_regprocedure('public.read_trial_sync_status(uuid)'),
+  to_regprocedure('public.read_trial_sync_review(uuid)')
  ] loop
+  if routine is null then continue; end if;
   original:=pg_get_functiondef(routine);
   guarded:=regexp_replace(original,'(\mbegin\M)',E'\\1\n if auth.jwt()->>''aal'' is distinct from ''aal2'' then raise sqlstate ''PT403'' using message=''mfa_step_up_required''; end if;', 'i');
   if guarded=original then raise exception 'Missing entry guard for %',routine; end if;
