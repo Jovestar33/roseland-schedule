@@ -1,7 +1,7 @@
 'use client';
 import {useCmsStore} from '@/lib/store/cmsStore';
 import {organizationLogo} from '@/lib/branding';
-import { useCallback, useState, useEffect, useRef, useContext, createContext } from 'react';
+import { useCallback, useState, useEffect, useRef, useContext, createContext, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useScheduleStore } from '@/lib/store/scheduleStore';
 import Modal, { ModalVisibilityContext } from './Modal';
@@ -11,6 +11,7 @@ import { useDocumentProviders } from '@/components/local/DocumentProvidersContex
 import { documentContacts } from '@/lib/document-tools';
 import { printDocument } from '@/lib/print';
 import DocumentPrintFurniture from './DocumentPrintFurniture';
+import {formatContactPhone} from '@/lib/contact-entry';
 import { dateLabel } from '@/lib/date-label';
 const CallSheetReadOnly = createContext(false);
 import PlacesAutocomplete from '@/components/schedule/PlacesAutocomplete';
@@ -71,26 +72,33 @@ function useFieldEdit(value: string, fieldKey: CSKey, onCommit: (key: CSKey, val
 }
 
 function Field({
-  label, fieldKey, value, placeholder = '—', onCommit,
+  label, fieldKey, value, placeholder = '—', onCommit, options = [],
 }: {
-  label: string; fieldKey: CSKey; value: string; placeholder?: string;
+  label: string; fieldKey: CSKey; value: string; placeholder?: string; options?: string[];
   onCommit: (key: CSKey, val: string) => void;
 }) {
-  const edit = useFieldEdit(value, fieldKey, onCommit);
+  const optionsId=useId();
+  const phone=fieldKey==='primaryPhone'||fieldKey==='hospitalPhone';
+  const edit = useFieldEdit(value, fieldKey, (key,val)=>onCommit(key,phone?formatContactPhone(val):val.trim()));
   return (
     <div className="csh-field">
+      {!!options.length&&<datalist id={optionsId}>{Array.from(new Set(options.filter(Boolean))).map(v=><option key={v} value={v}/>)}</datalist>}
       <span className="csh-fl">{label}</span>
       {edit.editing ? (
         <input
           className="csh-fi"
+          list={options.length?optionsId:undefined}
+          type={phone?'tel':fieldKey==='mealHeadcount'?'number':'text'}
+          min={fieldKey==='mealHeadcount'?0:undefined}
+          step={fieldKey==='mealHeadcount'?1:undefined}
           aria-label={label}
           disabled={edit.readOnly}
           autoFocus
           value={edit.draft}
           onChange={(e) => edit.change(e.target.value)}
-          onBlur={() => edit.finish(true)}
+          onBlur={(e) => {if(fieldKey!=='mealHeadcount'||e.currentTarget.reportValidity())edit.finish(true);}}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); edit.finish(true, true); }
+            if (e.key === 'Enter') { e.preventDefault(); if(fieldKey!=='mealHeadcount'||e.currentTarget.reportValidity())edit.finish(true, true); }
             if (e.key === 'Escape') { e.preventDefault(); edit.finish(false, true); }
           }}
         />
@@ -109,7 +117,7 @@ function Field({
 // ---- Inline editable location field (single-line + Places autocomplete + map pin) ----
 
 function LocationField({
-  label, fieldKey, value, placeholder = '—', onCommit,
+  label, fieldKey, value, placeholder = 'Search a place or enter an address…', onCommit,
 }: {
   label: string; fieldKey: CSKey; value: string; placeholder?: string;
   onCommit: (key: CSKey, val: string) => void;
@@ -153,7 +161,7 @@ function LocationField({
       ) : (
         <>
           {edit.readOnly ? (
-            <span className={value ? 'csh-fv' : 'csh-fv csh-fv-empty'}>{value || placeholder}</span>
+            <span className={value ? 'csh-fv' : 'csh-fv csh-fv-empty'}>{value || '—'}</span>
           ) : (
             <button type="button" ref={edit.triggerRef} aria-label={`Edit ${label}`}
               className={`csh-edit-trigger csh-fv${value ? '' : ' csh-fv-empty'}`} onClick={edit.start}>
@@ -287,7 +295,7 @@ function CallSheetDocument({
       <h2 className="csh-sh">Day at a glance</h2>
       <div className="csh-day-times"><TimeField label="Crew call" fieldKey="crewCall" value={cs.crewCall||overview?.crewCall||''} onCommit={onCommit}/><TimeField label="First filming" fieldKey="firstShot" value={cs.firstShot||overview?.firstShot||''} onCommit={onCommit}/><TimeField label="Meal" fieldKey="mealTime" value={cs.mealTime||overview?.mealTime||''} onCommit={onCommit}/><TimeField label="Estimated wrap" fieldKey="estimatedWrap" value={cs.estimatedWrap||overview?.estimatedWrap||''} onCommit={onCommit}/></div>
       {!print&&!readOnly&&<p className="csh-edit-help">Times follow the schedule unless you enter an override here.</p>}
-      <div className="csh-report-grid"><div><LocationField label="First reporting location / address" fieldKey="reportLocation" value={cs.reportLocation??''} onCommit={onCommit}/>{(!print||cs.reportInstructions)&&<Notes label="Entrance / arrival instructions" fieldKey="reportInstructions" value={cs.reportInstructions??''} onCommit={onCommit}/>}</div><div><Field label="On-set contact" fieldKey="primaryContact" value={cs.primaryContact??''} onCommit={onCommit}/><Field label="On-set phone" fieldKey="primaryPhone" value={cs.primaryPhone??''} onCommit={onCommit}/><TimeZoneField value={cs.timeZone??''} onCommit={onCommit}/></div></div>
+      <div className="csh-report-grid"><div><LocationField label="First reporting location / address" fieldKey="reportLocation" value={cs.reportLocation??''} onCommit={onCommit}/>{(!print||cs.reportInstructions)&&<Notes label="Entrance / arrival instructions" fieldKey="reportInstructions" value={cs.reportInstructions??''} onCommit={onCommit}/>}</div><div><Field label="On-set contact" fieldKey="primaryContact" options={[...productionContacts.map(c=>c.name),...contacts.map(c=>c.name)]} value={cs.primaryContact??''} onCommit={onCommit}/><Field label="On-set phone" fieldKey="primaryPhone" options={[...productionContacts.map(c=>c.phone),...contacts.map(c=>c.phone)]} value={cs.primaryPhone??''} onCommit={onCommit}/><TimeZoneField value={cs.timeZone??''} onCommit={onCommit}/></div></div>
     </section>}
     {(!print || cs.basecamp || cs.parking || cs.hospital || cs.emergency || cs.productionOffice || cs.hospitalPhone || cs.hospitalNotes) && <section className="csh-section" id={print?undefined:'csh-arrival'}>
       <h2 className="csh-sh">Arrival &amp; parking</h2>
@@ -342,7 +350,7 @@ function CallSheetDocument({
       <h2 className="csh-sh">Meals</h2><div className="csh-logistics-grid"><div>
         {enhanced&&(!print||cs.mealLocation)&&<LocationField label="Meal location" fieldKey="mealLocation" value={cs.mealLocation??''} onCommit={onCommit}/>}
         {(!print||cs.mealNotes)&&<Notes label="Meal notes" fieldKey="mealNotes" value={cs.mealNotes??''} onCommit={onCommit}/>}</div><div>
-        {enhanced&&(!print||cs.mealContact)&&<Field label="Catering contact" fieldKey="mealContact" value={cs.mealContact??''} onCommit={onCommit}/>}
+        {enhanced&&(!print||cs.mealContact)&&<Field label="Catering contact" fieldKey="mealContact" options={[...productionContacts.map(c=>c.name),...contacts.map(c=>c.name)]} value={cs.mealContact??''} onCommit={onCommit}/>}
         {enhanced&&(!print||cs.mealHeadcount)&&<Field label="Expected headcount" fieldKey="mealHeadcount" value={cs.mealHeadcount??''} onCommit={onCommit}/>}</div></div>
     </section>}
     {(!print||cs.notes||cs.departmentNotes||cs.walkieChannels||cs.advanceSchedule)&&<section className="csh-section" id={print?undefined:'csh-notes'}><h2 className="csh-sh">Notes &amp; next day</h2><div className="csh-bulletin-grid"><div>
@@ -351,7 +359,7 @@ function CallSheetDocument({
       {enhanced&&(!print||cs.walkieChannels)&&<Notes label="Walkie channels" fieldKey="walkieChannels" value={cs.walkieChannels??''} onCommit={onCommit}/>}</div><div>
       {enhanced&&(!print||cs.advanceSchedule)&&<Notes label="Next day / advance notes" fieldKey="advanceSchedule" value={cs.advanceSchedule??''} onCommit={onCommit}/>}</div></div>
     </section>}
-    {enhanced&&(!print||cs.preparedBy||cs.revisionNotes)&&<section className="csh-section csh-prepared"><h2 className="csh-sh">Prepared by &amp; changes</h2><Field label="Prepared by" fieldKey="preparedBy" value={cs.preparedBy??''} onCommit={onCommit}/>{(!print||cs.revisionNotes)&&<Notes label="Changes for this version" fieldKey="revisionNotes" value={cs.revisionNotes??''} onCommit={onCommit}/>}</section>}
+    {enhanced&&(!print||cs.preparedBy||cs.revisionNotes)&&<section className="csh-section csh-prepared"><h2 className="csh-sh">Prepared by &amp; changes</h2><Field label="Prepared by" fieldKey="preparedBy" options={[...productionContacts.map(c=>c.name),...contacts.map(c=>c.name)]} value={cs.preparedBy??''} onCommit={onCommit}/>{(!print||cs.revisionNotes)&&<Notes label="Changes for this version" fieldKey="revisionNotes" value={cs.revisionNotes??''} onCommit={onCommit}/>}</section>}
     {enhanced&&showContacts&&<ProductionContactGroups contacts={productionContacts.filter(c=>c.type!=='crew'&&c.type!=='cast')} showPrivate/>}
     {showContacts && (!print||contacts.length>0||!enhanced) && <section className="csh-section">
       <h2 className="csh-sh">Schedule contacts</h2>

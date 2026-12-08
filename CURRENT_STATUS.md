@@ -1,5 +1,7 @@
 # Current product status — October 25, 2026
 
+**Schedule → Rally handoff:** Record every subsequent Schedule change in [RALLY_SCHEDULE_CHANGELOG.md](RALLY_SCHEDULE_CHANGELOG.md), including the current contact/call-sheet refinement. Entries distinguish local, deployed, tested, and adopted-in-Rally status.
+
 This is the reconciled planning checkpoint. The October 25 template release and import were verified; earlier audit findings below retain their original scope and dates. The delivery order is controlled by [ROADMAP.md](ROADMAP.md#october-25-2026--approved-order-of-operations). Older dated records retain their evidence but do not override subsequent user approvals.
 
 ## Delivered and in trial

@@ -1,8 +1,9 @@
 'use client';
-import {useCallback,useContext,useEffect,useRef,useState} from 'react';
+import {useCallback,useContext,useEffect,useRef,useState,useId} from 'react';
 import {ModalCloseContext} from '@/components/modals/Modal';
 import {ArrowLeft,ArrowRight,ChevronDown,Mail,Phone,RefreshCw,Search,SlidersHorizontal,Users} from 'lucide-react';
 import {useLocalWorkspace} from './LocalWorkspaceContext';
+import {CONTACT_ROLES,CONTACT_DEPARTMENTS,formatContactPhone} from '@/lib/contact-entry';
 import {contactTypeLabels} from './ProductionContacts';
 import type {DirectoryPerson} from '@/lib/platform/contact-directory';
 import type {ProductionContactType} from '@/lib/types';
@@ -11,6 +12,7 @@ type Production={id:string;name:string;can_manage:boolean;phases:{id:string;name
 type Page={entries:Entry[];productions:Production[];can_create_organization:boolean};
 type Draft={person:DirectoryPerson;production:string;phase:string;version:number|null};
 export default function CentralContacts({onBack,onState,embedded=false,closeNotice=false}:{onBack:()=>void;onState?:(dirty:boolean,busy:boolean,editing?:boolean)=>void;embedded?:boolean;closeNotice?:boolean}){
+ const optionsId=useId();
  const closeModal=useContext(ModalCloseContext);
  const workspace=useLocalWorkspace(),org=workspace?.organization?.id,actor=workspace?.session?.user.id;
  const [data,setData]=useState<Page|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
@@ -50,7 +52,7 @@ export default function CentralContacts({onBack,onState,embedded=false,closeNoti
  async function save(archive=false){
   if(!workspace||!org||!enabled||working.current||!draft||!draft.person.name.trim())return;
   working.current=true;setBusy(true);setSaving(true);setError('');const n=++ticket.current;
-  try{const person=Object.fromEntries(Object.entries(draft.person).map(([k,v])=>[k,typeof v==='string'?v.trim():v]));const result=await workspace.client.rpc('save_organization_contact',{target_organization_id:org,target_production_id:draft.production||null,target_phase_id:draft.phase||null,target_contact_id:person.id,next_contact:archive?null:person,expected_version:draft.version,archive_contact:archive});
+  try{const person=Object.fromEntries(Object.entries(draft.person).map(([k,v])=>[k,typeof v==='string'?k==='phone'?formatContactPhone(v):v.trim():v]));const result=await workspace.client.rpc('save_organization_contact',{target_organization_id:org,target_production_id:draft.production||null,target_phase_id:draft.phase||null,target_contact_id:person.id,next_contact:archive?null:person,expected_version:draft.version,archive_contact:archive});
    if(result.error)throw Error(result.error.code==='PT409'?'This contact changed. Cancel and refresh before editing again.':'The contact could not be saved. Your entries are still here.');if(!result.data||result.data.id!==person.id||!Number.isSafeInteger(result.data.version))throw Error('We couldn’t confirm the save. Your entries are still here; try Save contact again.');
    if(!current()||n!==ticket.current)return;setDraft(null);setSelected(null);setRemoving(false);setMessage(archive?'Contact archived. Saved schedules are unchanged.':'Contact saved. Existing call sheets keep their saved details.');
   }catch(e){if(current()&&n===ticket.current)setError((e as Error).message);}finally{working.current=false;if(current()){setBusy(false);setSaving(false);}}
@@ -68,7 +70,7 @@ export default function CentralContacts({onBack,onState,embedded=false,closeNoti
  const selectedProduction=data?.productions.find(p=>p.id===draft?.production);
  const category=(value:ProductionContactType)=>({crew:'Crew',cast:'Cast / participants',client:'Client',location:'Location',other:'Other'})[value];
  const title=draft?(draft.version?'Edit contact':'New contact'):selected?selected.contact.name:'Contacts';
- const field=(key:'name'|'company'|'role'|'department'|'phone'|'email')=><label key={key}>{({name:'Name',company:'Company',role:'Role / title',department:'Department',phone:'Phone',email:'Email'})[key]}{key==='name'&&<span className="pc-visually-hidden"> (required)</span>}<input required={key==='name'} autoComplete={key==='name'?'name':key==='company'?'organization':key==='phone'?'tel':key==='email'?'email':'off'} type={key==='email'?'email':key==='phone'?'tel':'text'} maxLength={key==='email'?254:160} value={draft?.person[key]??''} onChange={e=>patch(key,e.target.value)}/></label>;
+ const field=(key:'name'|'company'|'role'|'department'|'phone'|'email')=><label key={key}>{({name:'Name',company:'Company',role:'Role / title',department:'Department',phone:'Phone',email:'Email'})[key]}{key==='name'&&<span className="pc-visually-hidden"> (required)</span>}<input list={key==='role'?optionsId+'-roles':key==='department'?optionsId+'-departments':undefined} onBlur={()=>{if(key==='phone')patch(key,formatContactPhone(draft?.person.phone??''));}} required={key==='name'} autoComplete={key==='name'?'name':key==='company'?'organization':key==='phone'?'tel':key==='email'?'email':'off'} type={key==='email'?'email':key==='phone'?'tel':'text'} maxLength={key==='email'?254:160} value={draft?.person[key]??''} onChange={e=>patch(key,e.target.value)}/></label>;
  return <section className="contacts-home">
   {(draft||selected||!embedded)&&<button className="contacts-back" disabled={saving} onClick={back}><ArrowLeft size={16}/>Back</button>}
   <header className="contacts-home-heading">
@@ -85,7 +87,7 @@ export default function CentralContacts({onBack,onState,embedded=false,closeNoti
   {draft?<form className="contacts-form" onSubmit={e=>{e.preventDefault();void save();}}>
    <fieldset disabled={saving||!enabled}>
     <legend>Contact details</legend>
-    <div className="contacts-fields">{field('name')}<label>Contact type<select value={draft.person.type} onChange={e=>patch('type',e.target.value as ProductionContactType)}>{Object.entries(contactTypeLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>{field('role')}{field('company')}{field('department')}</div>
+    <datalist id={optionsId+'-roles'}>{CONTACT_ROLES.map(v=><option key={v} value={v}/>)}</datalist><datalist id={optionsId+'-departments'}>{CONTACT_DEPARTMENTS.map(v=><option key={v} value={v}/>)}</datalist><div className="contacts-fields">{field('name')}<label>Contact type<select value={draft.person.type} onChange={e=>patch('type',e.target.value as ProductionContactType)}>{Object.entries(contactTypeLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>{field('role')}{field('company')}{field('department')}</div>
    </fieldset>
    <fieldset disabled={saving||!enabled}>
     <legend>Get in touch</legend><div className="contacts-fields">{field('phone')}{field('email')}</div>

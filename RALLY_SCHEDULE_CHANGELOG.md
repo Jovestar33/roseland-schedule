@@ -1,0 +1,45 @@
+# Schedule changes to carry into Rally
+
+This is the ongoing handoff ledger requested by John on October 26, 2026. Rally is being developed separately. Every subsequent Schedule change in this chat must add an entry here before completion, including documentation-only changes and fixes. Link this ledger from CURRENT_STATUS.md. Do not claim a change is implemented in Rally until its owner verifies it there.
+
+## How to use this ledger
+
+For each change record behavior, source commit/files, data/API impact, verification, deployment status, and Rally adoption status. Preserve custom input, read-only and permission boundaries, cancellation, print output, and saved data. Port deliberately against Rally's current code; do not blindly overwrite its newer work. Timing experiments remain separate and are not approved for release by this ledger.
+
+## SCH-003 — Contact and call-sheet data entry — October 26, 2026
+
+Status: implemented locally; not yet deployed. Rally adoption: pending. Source: working-tree changes on codex/migration-editor-catchup after 5fb8c8e; add the release commit when committed.
+
+- Add Google Places lookup to schedule-contact Report to / location and Pickup / transport, retaining free-text instructions. Existing call-sheet reporting, basecamp, parking, hospital, and meal fields already use Places; make their search prompt clearer.
+- Add customizable role and department suggestions to schedule contacts and the central contact directory; role suggestions also appear in row contacts.
+- Add suggestions from the current schedule's contacts for on-set contact, catering contact, prepared by, and on-set phone. Selecting a name does not silently replace phone details.
+- Format unambiguous North American phone numbers on blur/save; preserve international numbers, multiple-number strings, short emergency numbers, and descriptive entries. Do not rewrite saved data merely on opening.
+- Expected headcount uses a nonnegative whole-number input with validity checked before commit.
+- Files: components/local/ProductionContacts.tsx, CentralContacts.tsx; components/modals/CallSheetModal.tsx, ContactModal.tsx; lib/contact-entry.ts; associated tests/editor tests.
+- No schema migration, new contact fields, or API permissions. Address lookup uses the existing authenticated document provider and preserves the manual-entry fallback. Central shared contacts currently have no address field; this pass does not invent one or change their schema.
+- Verification: final full editor regression run passed all 372 tests; focused run passed 23 tests. Lint and a clean isolated production build passed; the later empty-location display correction passed focused tests. Local browser check confirmed address suggestion selection, full-address retention and phone formatting with fictional data. Hosted Google credentials/network and foreground Safari have not been reverified for this pass. No changes made to Rally.
+- Read-only empty call-sheet locations remain an em dash; search instructions appear only while editing.
+- Evidence: /private/tmp/contact-complete-tests.log, /private/tmp/contact-last-tests.log, /private/tmp/contact-clean-build.log, /private/tmp/roseland-contact-refinement.png. These local temporary evidence files are not permanent repository artifacts.
+
+## SCH-002 — Expired invitation setup-link recovery — October 26, 2026
+
+Status: deployed at 5fb8c8e36b1defc5ef4030d6fe3225e681694a37; live recovery screen verified. Rally adoption: pending.
+
+- A still-valid organization invitation can outlast its one-time authentication link. The expired-link screen now offers an email field and Send a new setup link, with a clear Back action and confirmation.
+- Retain the invitation ID from the callback; send through the existing account-mail endpoint. The server must match the email and pending, unexpired invitation and retain rate limits. Do not bypass email verification or extend access based on a URL parameter.
+- This enables renewal; it does NOT extend authentication-token lifetime to 14 days. The organization invitation keeps its original expiry.
+- Files: components/local/LocalAccountAccess.tsx; tests/editor/account-link-recovery.test.cjs.
+- No schema/config changes. Focused success, failure, missing-ID, session isolation and MFA checks passed; broader local editor/platform checks passed. Hosted live screen checked using a synthetic invalid token without creating a user.
+
+## SCH-001 — Mobile trailing row controls — October 26, 2026
+
+Status: deployed at 07419295290f07add3deedb1d317781e65a4456e. Rally adoption: pending.
+
+- At widths up to 760px, Done, Contact and Delete scroll horizontally with the schedule grid. They must not cover other cells or stay pinned to the phone viewport.
+- Preserve desktop behavior and vertical header sticking. No timing or data changes.
+- File: styles/readable-controls.css. Scope: .sched.has-contact-column, columns 10–12. Reset right offsets for header/body and make body controls position:static.
+- Verified using actual CSS at 320, 390, 760px and desktop 1024px, plus the production stylesheet.
+
+## Earlier baseline
+
+Use CURRENT_STATUS.md, ROADMAP.md, and existing release notes for earlier approved work. This ledger starts with the recent fixes above, not an assertion that every historical change is already present in Rally.

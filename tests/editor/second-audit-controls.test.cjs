@@ -43,7 +43,7 @@ function fixture(file, component, props = {}, options = {}) {
   const modalVisibility = {};
   const mockNode = () => ({focus(){focusCount++;},contains:()=>false,querySelector:()=>({focus(){focusCount++;}}),getBoundingClientRect:()=>({bottom:20,right:100})});
   const schedule={rows:[],meta:{callsheet:{},date:'',projectName:'',phase:'',dayNumber:null,totalDays:null},scheduleName:'Fictional',getScheduleData:()=>({}),updateMeta(){throw Error('Unexpected store mutation');}};
-  const mocks={
+  const mocks={'@/lib/contact-entry':require('./source-loader.cjs').sourceLoader()('lib/contact-entry.ts'),
     '@/components/local/ScheduleEmail':{default:()=>null},
     react,
     'react-dom':{createPortal:()=>null},
@@ -221,4 +221,18 @@ test('an unbranded issued call sheet cannot inherit the viewer organization logo
  const value={name:'Issuer schedule',document:{meta:{callsheet:{},productionContacts:[]},rows:[]},edition:1,created_at:'2026-10-24T12:00:00Z',include_contacts:false,full_details:false};
  const issued=fixture(callFile,'IssuedCallSheet',{value},{config:{logoOnLight:'data:image/png;base64,T1RIRVI='}});
  assert.equal(issued.find(n=>n.type?.name==='CallSheetDocument').props.logo,'/logo-call-sheet.png');
+});
+
+test('call-sheet phone edits format on commit; names remain customizable and suggestions deduplicate',()=>{
+ const commits=[],f=fixture(callFile,'Field',{label:'On-set phone',fieldKey:'primaryPhone',value:'',options:['9195551234','9195551234',''],onCommit:(...v)=>commits.push(v)});
+ assert.equal(f.all().filter(n=>n.type==='option').length,1);
+ f.find(n=>n.type==='button').props.onClick();f.render();
+ f.find(n=>n.type==='input').props.onChange({target:{value:'9195551234'}});f.render();
+ f.find(n=>n.type==='input').props.onKeyDown(key('Enter'));f.render();assert.deepEqual(commits,[['primaryPhone','(919) 555-1234']]);
+});
+test('headcount does not commit invalid negative or fractional input',()=>{
+ const commits=[],f=fixture(callFile,'Field',{label:'Expected headcount',fieldKey:'mealHeadcount',value:'10',onCommit:(...v)=>commits.push(v)});
+ f.find(n=>n.type==='button').props.onClick();f.render();const input=f.find(n=>n.type==='input');assert.equal(input.props.min,0);assert.equal(input.props.step,1);
+ input.props.onChange({target:{value:'-1'}});f.render();f.find(n=>n.type==='input').props.onBlur({currentTarget:{reportValidity:()=>false}});f.render();assert.deepEqual(commits,[]);
+ f.find(n=>n.type==='input').props.onChange({target:{value:'12'}});f.render();f.find(n=>n.type==='input').props.onBlur({currentTarget:{reportValidity:()=>true}});f.render();assert.deepEqual(commits,[['mealHeadcount','12']]);
 });

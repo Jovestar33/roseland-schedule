@@ -3,8 +3,8 @@ const {sourceLoader}=require('./source-loader.cjs');
 function nodes(n){if(Array.isArray(n))return n.flatMap(nodes);if(!n||typeof n!=='object')return [];return[n,...nodes(n.props?.children)];}
 function harness(access=null){
  const load=sourceLoader(),store=load('lib/store/scheduleStore.ts').useScheduleStore,time=load('lib/time.ts');store.getState().loadSchedule('Contacts',{meta:{},rows:[]});
- let cursor=0,tree,changed=false;const hooks=[],effects=[];const react={...React,useEffect(fn,deps){const i=cursor++,old=hooks[i];if(!old||deps.some((v,k)=>v!==old.deps[k]))effects.push(()=>{old?.cleanup?.();hooks[i]={deps,cleanup:fn()};});},useRef(v){const i=cursor++;if(!(i in hooks))hooks[i]={current:v};return hooks[i];},useState(v){const i=cursor++;if(!(i in hooks))hooks[i]=typeof v==='function'?v():v;return[hooks[i],v=>{const next=typeof v==='function'?v(hooks[i]):v;if(next!==hooks[i]){hooks[i]=next;changed=true;}}];}};
- const mock={react,'./ContactDirectoryContext':{useContactDirectory:()=>access},'@/lib/platform/contact-directory':load('lib/platform/contact-directory.ts'),'@/lib/time':time,'@/lib/store/scheduleStore':{useScheduleStore:Object.assign(fn=>fn(store.getState()),{getState:store.getState})}};
+ let cursor=0,tree,changed=false;const hooks=[],effects=[];const react={...React,useId:()=>'contact-options',useEffect(fn,deps){const i=cursor++,old=hooks[i];if(!old||deps.some((v,k)=>v!==old.deps[k]))effects.push(()=>{old?.cleanup?.();hooks[i]={deps,cleanup:fn()};});},useRef(v){const i=cursor++;if(!(i in hooks))hooks[i]={current:v};return hooks[i];},useState(v){const i=cursor++;if(!(i in hooks))hooks[i]=typeof v==='function'?v():v;return[hooks[i],v=>{const next=typeof v==='function'?v(hooks[i]):v;if(next!==hooks[i]){hooks[i]=next;changed=true;}}];}};
+ const mock={'@/lib/contact-entry':load('lib/contact-entry.ts'),'@/components/schedule/PlacesAutocomplete':{default:function PlacesAutocomplete(){}},react,'./ContactDirectoryContext':{useContactDirectory:()=>access},'@/lib/platform/contact-directory':load('lib/platform/contact-directory.ts'),'@/lib/time':time,'@/lib/store/scheduleStore':{useScheduleStore:Object.assign(fn=>fn(store.getState()),{getState:store.getState})}};
  const mod={exports:{}};const js=ts.transpileModule(fs.readFileSync('components/local/ProductionContacts.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  vm.runInThisContext('(function(require,module,exports){'+js+'\n})')(n=>mock[n]??require(n),mod,mod.exports);
  const render=(readOnly=false)=>{let n=0;do{assert.ok(n++<20);changed=false;cursor=0;tree=mod.exports.default({readOnly});effects.splice(0).forEach(f=>f());}while(changed);return tree;};render();
@@ -57,4 +57,16 @@ test('unfinished contact entries do not follow a different account or document',
  h.replaceAccess({...access,actor:'actor-2'});assert.equal(h.field('Name'),undefined);
  button(h,'Add contact').props.onClick();await new Promise(setImmediate);h.render();h.field('Name').props.onChange({target:{value:'Another private draft'}});h.render();
  h.store.getState().loadSchedule('Other schedule',{meta:{},rows:[]});h.render();assert.equal(h.field('Name'),undefined);
+});
+
+test('schedule contacts accept Places addresses and preserve manual instructions and custom roles',()=>{
+ const h=harness();button(h,'Add contact').props.onClick();h.render();
+ h.field('Name').props.onChange({target:{value:'Alex'}});h.render();
+ h.field('Role / title').props.onChange({target:{value:'Custom specialist'}});h.render();
+ h.field('Phone').props.onChange({target:{value:'9195551234'}});h.render();
+ const place=label=>h.find(n=>n.type?.name==='PlacesAutocomplete'&&n.props.ariaLabel===label);
+ place('Report to / location').props.onSelect('Example Studio, 100 Main Street');h.render();
+ place('Pickup / transport').props.onChange('Hotel lobby at 7 AM; van 2');h.render();
+ h.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});h.render();
+ const c=h.store.getState().meta.productionContacts[0];assert.equal(c.reportTo,'Example Studio, 100 Main Street');assert.equal(c.pickup,'Hotel lobby at 7 AM; van 2');assert.equal(c.role,'Custom specialist');assert.equal(c.phone,'(919) 555-1234');
 });

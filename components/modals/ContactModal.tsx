@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useId } from 'react';
 import Modal from './Modal';
+import {CONTACT_ROLES,formatContactPhone} from '@/lib/contact-entry';
 import type { ScheduleRow } from '@/lib/types';
 
 type ContactPatch = Pick<ScheduleRow, 'contactName' | 'contactTitle' | 'contactPhone' | 'contactEmail'>;
@@ -42,7 +43,7 @@ export default function ContactModal({ open, row, onSave, onClose }: Props) {
     onSave({
       contactName: name.trim(),
       contactTitle: title.trim(),
-      contactPhone: phone.trim(),
+      contactPhone: formatContactPhone(phone),
       contactEmail: email.trim(),
     });
     onClose();
@@ -63,18 +64,18 @@ export default function ContactModal({ open, row, onSave, onClose }: Props) {
         </>
       }
     >
-      <div className="location-contact-grid">
+      <datalist id={fieldId+'-roles'}>{CONTACT_ROLES.map(v=><option key={v} value={v}/>)}</datalist><div className="location-contact-grid">
         <div className="location-contact-full">
           <label className="location-contact-label" htmlFor={fieldId+'-name'}>Name</label>
           <input autoFocus style={inp} type="text" placeholder="Contact name" id={fieldId+'-name'} value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="location-contact-full">
           <label className="location-contact-label" htmlFor={fieldId+'-title'}>Title</label>
-          <input style={inp} type="text" placeholder="Role / title" id={fieldId+'-title'} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input style={inp} type="text" list={fieldId+'-roles'} placeholder="Role / title" id={fieldId+'-title'} value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="location-contact-full">
           <label className="location-contact-label" htmlFor={fieldId+'-phone'}>Phone</label>
-          <input style={inp} type="tel" placeholder="Phone" id={fieldId+'-phone'} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <input style={inp} type="tel" placeholder="Phone" id={fieldId+'-phone'} value={phone} onBlur={()=>setPhone(formatContactPhone(phone))} onChange={(e) => setPhone(e.target.value)} />
         </div>
         <div className="location-contact-full">
           <label className="location-contact-label" htmlFor={fieldId+'-email'}>Email</label>
